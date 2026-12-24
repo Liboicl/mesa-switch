@@ -22,6 +22,7 @@
  */
 
 #include "wsi_common_private.h"
+#include "util/ico_nx_wsi_trace.h"
 #include "wsi_common_entrypoints.h"
 #include "util/u_debug.h"
 #include "util/macros.h"
@@ -2410,17 +2411,17 @@ wsi_queue_submit2_unordered(const struct wsi_device *wsi,
        * just signal the signal semaphores and fences with the wait semaphores
        * and skip the queue entirely.
        */
-      return vk_device_copy_semaphore_payloads(queue->base.device,
+      return ICO_WSI_TIME("payload_total", vk_device_copy_semaphore_payloads(queue->base.device,
                                                info->waitSemaphoreInfoCount,
                                                info->pWaitSemaphoreInfos,
                                                info->signalSemaphoreInfoCount,
                                                info->pSignalSemaphoreInfos,
-                                               fence_count, fences);
+                                               fence_count, fences));
    }
 
-   VkResult result = wsi->QueueSubmit2(vk_queue_to_handle(queue), 1, info,
+   VkResult result = ICO_WSI_TIME("queue_submit", wsi->QueueSubmit2(vk_queue_to_handle(queue), 1, info,
                                        fence_count > 0 ? fences[0]
-                                                       : VK_NULL_HANDLE);
+                                                       : VK_NULL_HANDLE));
    if (result != VK_SUCCESS)
       return result;
 
@@ -2428,8 +2429,8 @@ wsi_queue_submit2_unordered(const struct wsi_device *wsi,
       const VkSubmitInfo2 submit_info = {
          .sType = VK_STRUCTURE_TYPE_SUBMIT_INFO_2,
       };
-      result = wsi->QueueSubmit2(vk_queue_to_handle(queue),
-                                 1, &submit_info, fences[i]);
+      result = ICO_WSI_TIME("queue_submit", wsi->QueueSubmit2(vk_queue_to_handle(queue),
+                                 1, &submit_info, fences[i]));
       if (result != VK_SUCCESS)
          return result;
    }
@@ -2497,9 +2498,9 @@ wsi_common_queue_present(const struct wsi_device *wsi,
             continue;
       } else {
          MESA_TRACE_SCOPE("throttle");
-         results[i] = wsi->WaitForFences(vk_device_to_handle(dev),
+         results[i] = ICO_WSI_TIME("image_fence_wait", wsi->WaitForFences(vk_device_to_handle(dev),
                                          1, &swapchain->fences[image_index],
-                                         true, ~0ull);
+                                         true, ~0ull));
          if (results[i] != VK_SUCCESS)
             continue;
 
@@ -2918,17 +2919,17 @@ wsi_common_queue_present(const struct wsi_device *wsi,
       }
 
       if (wsi->sw) {
-         wsi->WaitForFences(vk_device_to_handle(dev),
-                            1, &swapchain->fences[image_index], true, ~0ull);
+         ICO_WSI_TIME("image_fence_wait", wsi->WaitForFences(vk_device_to_handle(dev),
+                            1, &swapchain->fences[image_index], true, ~0ull));
       }
 
       const VkPresentRegionKHR *region = NULL;
       if (regions && regions->pRegions)
          region = &regions->pRegions[i];
 
-      results[i] = swapchain->queue_present(swapchain, image_index,
+      results[i] = ICO_WSI_TIME("platform_present", swapchain->queue_present(swapchain, image_index,
                                             image_signal_infos[i].present_id,
-                                            region);
+                                            region));
       if (results[i] != VK_SUCCESS && results[i] != VK_SUBOPTIMAL_KHR)
          continue;
 

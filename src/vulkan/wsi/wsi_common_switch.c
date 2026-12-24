@@ -18,6 +18,7 @@
  */
 
 #include <switch.h>
+#include "util/ico_nx_wsi_trace.h"
 
 #include <stdint.h>
 #include <stdlib.h>
@@ -931,7 +932,7 @@ wsi_switch_swapchain_queue_present(struct wsi_swapchain *wsi_chain,
    bool have_multifence = false;
 
    if (vk_fence != VK_NULL_HANDLE)
-      have_multifence = nvk_switch_fence_peek_nvmultifence(vk_fence, &mf);
+      have_multifence = ICO_WSI_TIME("native_fence_peek", nvk_switch_fence_peek_nvmultifence(vk_fence, &mf));
 
    if (!have_multifence && vk_fence != VK_NULL_HANDLE) {
       /* The active sync isn't a native NvFence (or the kickoff hasn't
@@ -939,14 +940,14 @@ wsi_switch_swapchain_queue_present(struct wsi_swapchain *wsi_chain,
        * compositor a buffer the GPU is still writing.
        */
       VkResult wait =
-         chain->base.wsi->WaitForFences(chain->base.device, 1, &vk_fence,
-                                        true, UINT64_MAX);
+         ICO_WSI_TIME("present_fallback_wait", chain->base.wsi->WaitForFences(chain->base.device, 1, &vk_fence,
+                                        true, UINT64_MAX));
       if (wait != VK_SUCCESS)
          return wait;
    }
 
-   Result rc = nwindowQueueBuffer(chain->nw, img->slot,
-                                  have_multifence ? &mf : NULL);
+   Result rc = ICO_WSI_TIME((have_multifence ? "queue_native" : "queue_no_native"), nwindowQueueBuffer(chain->nw, img->slot,
+                                  have_multifence ? &mf : NULL));
    if (R_FAILED(rc)) {
       wsi_switch_swapchain_mark_nwindow_unknown(chain);
       return VK_ERROR_SURFACE_LOST_KHR;

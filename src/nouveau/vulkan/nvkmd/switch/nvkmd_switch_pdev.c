@@ -4,6 +4,7 @@
  */
 
 #include "nvkmd_switch.h"
+#include "util/ico_nx_wsi_trace.h"
 
 #include "nvk_device.h"
 #include "vk_log.h"
@@ -406,8 +407,8 @@ nvkmd_switch_sync_copy_payloads(struct vk_device *device,
       }
    }
 
-   VkResult result = vk_sync_wait_many(device, wait_count, waits, 0,
-                                       UINT64_MAX);
+   VkResult result = ICO_WSI_TIME("payload_fallback_wait", vk_sync_wait_many(device, wait_count, waits, 0,
+                                       UINT64_MAX));
    if (result != VK_SUCCESS)
       return result;
 

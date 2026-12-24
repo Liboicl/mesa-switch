@@ -22,6 +22,7 @@
  */
 
 #include "vk_device.h"
+#include "util/ico_nx_wsi_trace.h"
 
 #include "vk_alloc.h"
 #include "vk_common_entrypoints.h"
@@ -784,14 +785,14 @@ vk_device_copy_semaphore_payloads(struct vk_device *device,
          goto fail;
    } else if (signal_count > 0) {
       /* Wait for time points to materialize */
-      result = vk_sync_wait_many(device, wait_count, waits,
-                                 VK_SYNC_WAIT_PENDING, UINT64_MAX);
+      result = ICO_WSI_TIME("wait_pending", vk_sync_wait_many(device, wait_count, waits,
+                                 VK_SYNC_WAIT_PENDING, UINT64_MAX));
       if (result != VK_SUCCESS)
          goto fail;
 
       /* Now do the copy */
-      result = device->copy_sync_payloads(device, wait_count, waits,
-                                          signal_count, signals);
+      result = ICO_WSI_TIME("payload_copy", device->copy_sync_payloads(device, wait_count, waits,
+                                          signal_count, signals));
       if (result != VK_SUCCESS)
          goto fail;
    }

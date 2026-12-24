@@ -25,7 +25,7 @@ env:
   # rustc-switch-wrapper.sh only cross-compiles when this is set;
   # build-unified.sh exports the same value.
   MESA_SWITCH_RUST_TARGET: aarch64-unknown-linux-gnu
-  RUST_TOOLCHAIN: nightly
+  RUST_TOOLCHAIN: nightly-2026-10-07
   # Mesa 26.2 requires SPIRV-Tools >= 2024.1, newer than the Debian package.
   SPIRV_TAG: vulkan-sdk-1.3.290.0
   SPIRV_PREFIX: /opt/spirv-tools
@@ -128,7 +128,7 @@ jobs:
           path: |
             /root/.cargo
             /root/.rustup
-          key: rust-nightly-bindgen-cbindgen-devkita64
+          key: rust-nightly-2026-10-07-bindgen-cbindgen-devkita64
 
       # NAK needs rustc >= 1.85, bindgen >= 0.71.1 and cbindgen >= 0.28; the
       # distro packages are older, so install them through rustup/cargo.
