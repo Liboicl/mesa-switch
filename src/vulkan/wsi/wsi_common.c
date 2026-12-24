@@ -512,6 +512,12 @@ wsi_swapchain_init(const struct wsi_device *wsi,
                    const struct wsi_base_image_params *image_params,
                    const VkAllocationCallbacks *pAllocator)
 {
+#ifdef __SWITCH__
+   chain->switch_rotate_present_fences = false;
+   memset(chain->switch_spare_fences, 0,
+          sizeof(chain->switch_spare_fences));
+#endif
+
    VK_FROM_HANDLE(vk_device, device, _device);
    VkResult result;
 
@@ -676,6 +682,16 @@ wsi_swapchain_get_present_mode(struct wsi_device *wsi,
 void
 wsi_swapchain_finish(struct wsi_swapchain *chain)
 {
+#ifdef __SWITCH__
+   for (uint32_t i = 0;
+        i < ARRAY_SIZE(chain->switch_spare_fences); i++) {
+      if (chain->switch_spare_fences[i] != VK_NULL_HANDLE)
+         chain->wsi->DestroyFence(chain->device,
+                                  chain->switch_spare_fences[i],
+                                  &chain->alloc);
+   }
+#endif
+
    wsi_destroy_image_info(chain, &chain->image_info);
 
    if (chain->fences) {
@@ -2468,6 +2484,59 @@ wsi_image_signal_info_add_fence(struct wsi_image_signal_info *info,
    info->fences[info->fence_count++] = fence;
 }
 
+
+#ifdef __SWITCH__
+static VkResult
+wsi_switch_rotate_present_fence(const struct wsi_device *wsi,
+                                struct wsi_swapchain *chain,
+                                uint32_t image_index)
+{
+   VkFence *current = &chain->fences[image_index];
+   VkFence *spare = &chain->switch_spare_fences[image_index];
+
+   if (*spare == VK_NULL_HANDLE) {
+      const VkFenceCreateInfo info = {
+         .sType = VK_STRUCTURE_TYPE_FENCE_CREATE_INFO,
+      };
+
+      VkFence fresh = VK_NULL_HANDLE;
+      VkResult result =
+         wsi->CreateFence(chain->device, &info,
+                          &chain->alloc, &fresh);
+
+      if (result != VK_SUCCESS)
+         return result;
+
+      *spare = *current;
+      *current = fresh;
+
+      fprintf(stderr,
+              "MESA_WSI allocated second fence for image %u\n",
+              image_index);
+
+      return VK_SUCCESS;
+   }
+
+   VkResult result =
+      ICO_WSI_TIME("rotated_image_fence_wait",
+         wsi->WaitForFences(chain->device, 1, spare,
+                            true, UINT64_MAX));
+
+   if (result != VK_SUCCESS)
+      return result;
+
+   result = wsi->ResetFences(chain->device, 1, spare);
+   if (result != VK_SUCCESS)
+      return result;
+
+   VkFence previous = *current;
+   *current = *spare;
+   *spare = previous;
+
+   return VK_SUCCESS;
+}
+#endif
+
 VkResult
 wsi_common_queue_present(const struct wsi_device *wsi,
                          struct vk_queue *queue,
@@ -2498,6 +2567,21 @@ wsi_common_queue_present(const struct wsi_device *wsi,
             continue;
       } else {
          MESA_TRACE_SCOPE("throttle");
+#ifdef __SWITCH__
+         if (swapchain->switch_rotate_present_fences &&
+             !wsi->sw &&
+             swapchain->blit.type == WSI_SWAPCHAIN_NO_BLIT &&
+             !swapchain->present_timing.active &&
+             !swapchain->image_info.explicit_sync &&
+             swapchain->dma_buf_semaphore == VK_NULL_HANDLE &&
+             image_index < ARRAY_SIZE(swapchain->switch_spare_fences)) {
+            results[i] =
+               wsi_switch_rotate_present_fence(wsi, swapchain,
+                                                image_index);
+            continue;
+         }
+#endif
+
          results[i] = ICO_WSI_TIME("image_fence_wait", wsi->WaitForFences(vk_device_to_handle(dev),
                                          1, &swapchain->fences[image_index],
                                          true, ~0ull));

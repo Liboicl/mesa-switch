@@ -230,6 +230,10 @@ struct wsi_swapchain {
    VkDevice device;
    VkAllocationCallbacks alloc;
    VkFence* fences;
+#ifdef __SWITCH__
+   bool switch_rotate_present_fences;
+   VkFence switch_spare_fences[3];
+#endif
    VkPresentModeKHR present_mode;
    /**
     * Timeline for presents completing according to VK_KHR_present_wait.  The

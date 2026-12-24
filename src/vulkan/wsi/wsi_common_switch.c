@@ -1119,6 +1119,16 @@ wsi_switch_surface_create_swapchain(VkIcdSurfaceBase *icd_surface,
    chain->base.set_present_mode = wsi_switch_swapchain_set_present_mode;
    chain->base.present_mode = present_mode;
    chain->base.image_count = num_images;
+   const char *rotate =
+      getenv("MESA_SWITCH_ROTATE_PRESENT_FENCES");
+
+   chain->base.switch_rotate_present_fences =
+      rotate == NULL || rotate[0] != '0';
+
+   fprintf(stderr, "MESA_WSI fence_rotation=%s\n",
+           chain->base.switch_rotate_present_fences
+              ? "enabled" : "disabled");
+
 
    for (uint32_t i = 0; i < chain->base.image_count; i++) {
       chain->images[i].slot = -1;
