@@ -2,7 +2,7 @@ name: Build Mesa Switch SDK
 
 on:
   push:
-    branches: [ main ]
+    branches: [ main, wsi-performance-debug ]
   pull_request:
     branches: [ main ]
   workflow_dispatch:
