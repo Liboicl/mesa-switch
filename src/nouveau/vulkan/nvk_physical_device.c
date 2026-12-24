@@ -994,8 +994,15 @@ nvk_get_device_properties(const struct nvk_instance *instance,
       .storageImageSampleCounts = sample_counts,
       .maxSampleMaskWords = 1,
       .timestampComputeAndGraphics = true,
+#ifdef __SWITCH__
+      /* Horizon GM20B timestamp queries advance at approximately
+       * 614.4 million ticks per second, independently of GPU clock.
+       * Convert timestamp ticks to nanoseconds. */
+      .timestampPeriod = 1000000000.0f / 614400000.0f,
+#else
       /* FIXME: Is timestamp period actually 1? */
       .timestampPeriod = 1.0f,
+#endif
       .maxClipDistances = 8,
       .maxCullDistances = 8,
       .maxCombinedClipAndCullDistances = 8,
